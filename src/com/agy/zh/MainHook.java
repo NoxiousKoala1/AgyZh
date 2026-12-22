@@ -46,7 +46,7 @@ public final class MainHook implements IXposedHookZygoteInit, IXposedHookLoadPac
         if (!TARGET_PKG.equals(lpparam.packageName)) return;
         if (!hooked.compareAndSet(false, true)) return;
 
-        Log.i("注入 v1.1.0 -> " + lpparam.packageName);
+        Log.i("注入 v1.1.1 -> " + lpparam.packageName);
         int builtIn = translator.loadFromApk(modulePath);
         Log.i("内置词典已加载：" + builtIn + " 条");
 
@@ -152,8 +152,9 @@ public final class MainHook implements IXposedHookZygoteInit, IXposedHookLoadPac
                 protected void afterHookedMethod(MethodHookParam param) {
                     Object res = param.getResult();
                     if (res instanceof CharSequence) {
-                        String zh = translator.translate((CharSequence) res, Translator.SRC_RES);
-                        if (zh != null) {
+                        CharSequence src = (CharSequence) res;
+                        String zh = translator.translate(src, Translator.SRC_RES);
+                        if (zh != null && !zh.equals(src.toString())) {
                             param.setResult(zh);
                         }
                     }
@@ -198,8 +199,9 @@ public final class MainHook implements IXposedHookZygoteInit, IXposedHookLoadPac
                     if (!translator.viewHookEnabled) return;
                     if (param.thisObject instanceof EditText) return;
                     if (param.args.length > 0 && param.args[0] instanceof CharSequence) {
-                        String zh = translator.translate((CharSequence) param.args[0], Translator.SRC_VIEW);
-                        if (zh != null) {
+                        CharSequence src = (CharSequence) param.args[0];
+                        String zh = translator.translate(src, Translator.SRC_VIEW);
+                        if (zh != null && !zh.equals(src.toString())) {
                             param.args[0] = zh;
                         }
                     }
@@ -225,7 +227,7 @@ public final class MainHook implements IXposedHookZygoteInit, IXposedHookLoadPac
                         int end = (Integer) param.args[2];
                         if (start == 0 && end == src.length() && end > 0) {
                             String zh = translator.translate(src, Translator.SRC_LAYOUT);
-                            if (zh != null) {
+                            if (zh != null && !zh.equals(src.toString())) {
                                 param.args[0] = zh;
                                 param.args[2] = zh.length();
                             }
@@ -243,7 +245,7 @@ public final class MainHook implements IXposedHookZygoteInit, IXposedHookLoadPac
                         CharSequence src = (CharSequence) param.args[0];
                         if (src.length() > 0) {
                             String zh = translator.translate(src, Translator.SRC_LAYOUT);
-                            if (zh != null) {
+                            if (zh != null && !zh.equals(src.toString())) {
                                 param.args[0] = zh;
                             }
                         }

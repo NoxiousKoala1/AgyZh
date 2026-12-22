@@ -1379,7 +1379,15 @@
     "Search, read, draft, and send emails in Gmail": "在 Gmail 中搜索、阅读、起草和发送邮件",
     "新的 Remote 对话将默认使用此预设。": "新的云端对话将默认使用此预设。",
     "Remote 插件": "云端插件",
-    "Google Workspace": "Google 办公套件"
+    "Google Workspace": "Google 办公套件",
+    "Google AI Pro": "Google AI Pro",
+    "Google AI Ultra": "Google AI Ultra",
+    "Google One AI Pro": "Google One AI Pro",
+    "Google One AI Ultra": "Google One AI Ultra",
+    "Google One AI Premium": "Google One AI Premium",
+    "Google Antigravity": "Google Antigravity",
+    "Gemini for Business": "Gemini for Business",
+    "Gemini for Enterprise": "Gemini for Enterprise"
   },
   "patterns": [
     [
