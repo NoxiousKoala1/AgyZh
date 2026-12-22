@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -20,7 +21,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * 词典 + 正则 + 免费实时机翻统一调度器。
+ * 词典（用户自定义 > 外部 JSON > 内置词典）+ 正则模板 + 多引擎实时机翻统一调度器。
  */
 public final class Translator {
     public static final String SRC_RES = "res";
@@ -39,9 +40,11 @@ public final class Translator {
     }
 
     private final ConcurrentHashMap<String, String> exact = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, String> customExact = new ConcurrentHashMap<>();
     private volatile List<Rule> patterns = Collections.emptyList();
     private final Set<String> dumped = ConcurrentHashMap.newKeySet();
 
+    public volatile boolean moduleEnabled = true;
     public volatile boolean layoutHookEnabled = true;
     public volatile boolean viewHookEnabled = true;
     public volatile boolean autoTranslateEnabled = true;
@@ -71,6 +74,41 @@ public final class Translator {
             Log.e("加载外部词典失败: " + file.getAbsolutePath(), t);
             return 0;
         }
+    }
+
+    public void applyUserConfig(Prefs.Config cfg, File extDir) {
+        if (cfg == null) return;
+        this.moduleEnabled = cfg.moduleEnabled;
+        this.layoutHookEnabled = cfg.layoutHook;
+        this.viewHookEnabled = cfg.viewHook;
+        this.autoTranslateEnabled = cfg.autoTranslate;
+        this.autoTranslator.applyConfig(cfg);
+
+        // 热更新用户自定义词条（最高优先级）
+        customExact.clear();
+        Map<String, String> parsed = Prefs.parseCustomDict(cfg.customDict);
+        for (Map.Entry<String, String> e : parsed.entrySet()) {
+            if (placeholdersMatch(e.getKey(), e.getValue())) {
+                customExact.put(e.getKey(), e.getValue());
+            }
+        }
+
+        if (extDir != null) {
+            File dumpFlag = new File(extDir, "agy_zh_dump");
+            if (cfg.dumpUntranslated || dumpFlag.exists()) {
+                this.dumpFile = new File(extDir, "untranslated.txt");
+            } else {
+                this.dumpFile = null;
+            }
+        }
+    }
+
+    public int getBuiltInCount() {
+        return exact.size() + patterns.size();
+    }
+
+    public int getCustomCount() {
+        return customExact.size();
     }
 
     private int loadJsonStream(InputStream is, boolean isOverride) throws Exception {
@@ -127,9 +165,13 @@ public final class Translator {
     }
 
     public String translate(CharSequence input, String src) {
-        if (input == null) return null;
+        if (!moduleEnabled || input == null) return null;
         String s = input.toString();
         if (s.isEmpty()) return null;
+
+        // 0. 用户自定义词条（最高优先级，支持覆盖或原样保留）
+        String customHit = customExact.get(s);
+        if (customHit != null) return customHit;
 
         // 1. 整句精确匹配
         String hit = exact.get(s);
@@ -147,7 +189,7 @@ public final class Translator {
             }
         }
 
-        // 3. 免费实时机翻（仅对 View / Layout 渲染层触发，保护 Resources 内部数据）
+        // 3. 多引擎实时机翻（仅对 View / Layout 渲染层触发，保护 Resources 内部数据）
         if (autoTranslateEnabled && (SRC_LAYOUT.equals(src) || SRC_VIEW.equals(src))) {
             String auto = autoTranslator.translateOrEnqueue(s);
             if (auto != null) return auto;
